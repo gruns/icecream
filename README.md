@@ -185,6 +185,40 @@ ic| 3: 3
 `ic()` continues to return its arguments when disabled, of course; no existing
 code with `ic()` breaks.
 
+`ic.timer` measures how long code takes to run. Use it as a decorator:
+
+```python
+import time
+from icecream import ic
+
+@ic.timer
+def work():
+    time.sleep(0.5)
+
+work()
+```
+
+Prints
+
+```
+ic| work took 505.02ms
+```
+
+Or as a context manager:
+
+```python
+with ic.timer:
+    time.sleep(0.5)
+```
+
+Prints
+
+```
+505.03ms
+```
+
+Like `ic()`, `ic.timer` prints nothing when IceCream is disabled.
+
 
 ### Import Tricks
 
@@ -233,7 +267,7 @@ except ImportError:  # Graceful fallback if IceCream isn't installed.
 ### Configuration
 
 `ic.configureOutput(prefix, outputFunction, argToStringFunction,
-includeContext, contextAbsPath)` controls `ic()`'s output.
+includeContext, contextAbsPath, lineWrapWidth, noColor)` controls `ic()`'s output.
 
 `prefix`, if provided, adopts a custom output prefix. `prefix` can be a
 string, like
@@ -275,6 +309,16 @@ stderr (the default).
 >>> ic.configureOutput(outputFunction=warn)
 >>> ic('eep')
 WARNING:root:ic| 'eep': 'eep'
+```
+
+To print to stdout instead of stderr, use `ic.use_stdout()`. To switch
+back, use `ic.use_stderr()`.
+
+```python
+ic.use_stdout()
+ic(1)  # Printed to stdout.
+ic.use_stderr()
+ic(2)  # Printed to stderr.
 ```
 
 `argToStringFunction`, if provided, is called with argument values to be
@@ -368,6 +412,29 @@ ic| example.py:18 in foo()- i: 3
 ```
 
 `contextAbsPath` is False by default.
+
+`lineWrapWidth`, if provided, sets the maximum line length. If the output
+is longer, each argument goes on its own line.
+
+```pycon
+>>> name = 'icecream'
+>>> flavors = ['vanilla', 'chocolate', 'mint']
+>>> ic.configureOutput(lineWrapWidth=30)
+>>> ic(name, flavors)
+ic| name: 'icecream'
+    flavors: ['vanilla', 'chocolate', 'mint']
+```
+
+`lineWrapWidth` is 70 by default.
+
+`noColor`, if provided and True, turns off colored output.
+
+```pycon
+>>> ic.configureOutput(noColor=True)
+```
+
+`noColor` is False by default. Colors are also turned off automatically
+when the output isn't a terminal, like when it's piped to a file.
 
 If you want to use icecream with multiple log levels, like with Python’s
 `logging` module, you can use `ic.format()` to integrate icecream’s
