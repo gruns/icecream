@@ -13,7 +13,11 @@ import re
 import sys
 import time
 import unittest
+from unittest.mock import MagicMock, patch
 import warnings
+
+import colorama
+from colorama.ansitowin32 import AnsiToWin32
 
 from io import StringIO
 from contextlib import contextmanager
@@ -994,3 +998,48 @@ ic| (a,
         with self.assertRaises(RuntimeError) as ctx:
             timer.__exit__(None, None, None)
         self.assertIn("__enter__", str(ctx.exception))
+
+    def test_win32_colorama_conversion_avoids_256_color_background_leak(self):
+        """Ensure Win32 colorama conversion avoids 256-color background leaks."""
+        buf = FakeTeletypeBuffer()
+        with patch.object(colorama.ansitowin32, 'winterm') as mock_winterm:
+            converter = AnsiToWin32(buf, convert=True, strip=True)
+            with patch.object(sys, 'platform', 'win32'), \
+                    patch.object(sys, 'stderr', converter.stream), \
+                    patch.object(colorama, 'init'), \
+                    patch.object(colorama, 'deinit'):
+                ic(True, False, None, {'a': True})
+
+        output = buf.getvalue()
+        self.assertIn('True', output)
+        self.assertIn('False', output)
+        self.assertIn('None', output)
+        # Colorama must not receive SGR parameters that set a background color.
+        non_reset_back_calls = [
+            c for c in mock_winterm.method_calls
+            if c[0] == 'back' and c[1]
+        ]
+        self.assertEqual(non_reset_back_calls, [])
+        self.assertEqual(mock_winterm.method_calls[-1][0], 'reset_all')
+
+    def test_win32_unwrapped_stream_detection_and_stdout_reset(self):
+        """Regression test for #35: unwrapped Win32 TTY streams and stdout reset."""
+        buf = FakeTeletypeBuffer()
+        mock_converter = MagicMock()
+        mock_converter.convert = True
+
+        with patch.object(sys, 'platform', 'win32'), \
+                patch.object(sys, 'stdout', buf), \
+                patch.object(colorama, 'init'), \
+                patch.object(colorama, 'deinit'), \
+                patch.object(colorama, 'AnsiToWin32', return_value=mock_converter):
+            original_output = ic.outputFunction
+            try:
+                ic.use_stdout()
+                ic(True)
+            finally:
+                ic.outputFunction = original_output
+
+        output = buf.getvalue()
+        self.assertNotIn('\x1b[38;5;', output)
+        self.assertTrue(output.rstrip('\r\n').endswith('\x1b[0m'))
