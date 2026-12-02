@@ -551,6 +551,8 @@ class TestIceCream(unittest.TestCase):
         pairs = parse_output_into_pairs(out, err, 1)[0]
         assert pairs == [('a', '1'), ('b', '2')]
 
+    @unittest.skipIf(sys.version_info < (3, 10),
+                     'the f-string fallback is used on Python 3.10+ only')
     def test_call_inside_fstring(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             s = f"{ic(a + 1)} {ic(a, b)}"
