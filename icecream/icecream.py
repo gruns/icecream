@@ -25,6 +25,7 @@ from typing import (
     Callable,
     Generator,
     List,
+    Mapping as _Mapping,
     Sequence,
     Tuple,
     Type,
@@ -268,6 +269,8 @@ class _SingleDispatchCallable:
         raise NotImplementedError("This is a marker class, not a real thing you should use")
 
     register: Callable[[Type], Callable]
+    unregister: Callable[[Type], None]
+    registry: _Mapping[Type, Callable[..., str]]
 
 
 def singledispatch(func: Callable) -> _SingleDispatchCallable:
