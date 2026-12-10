@@ -574,6 +574,19 @@ class Timer:
         self._ic.outputFunction(msg)
 
     def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
+        if inspect.iscoroutinefunction(func):
+            @functools.wraps(func)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                start_time: float = time.perf_counter()
+                try:
+                    return await func(*args, **kwargs)
+                finally:
+                    duration: float = time.perf_counter() - start_time
+                    label = getattr(func, '__name__', type(func).__name__)
+                    self._output(duration, label)
+
+            return async_wrapper
+
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             start_time: float = time.perf_counter()
