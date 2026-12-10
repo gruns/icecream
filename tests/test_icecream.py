@@ -1041,3 +1041,44 @@ ic| (a,
         with self.assertRaises(RuntimeError) as ctx:
             timer.__exit__(None, None, None)
         self.assertIn("__enter__", str(ctx.exception))
+
+    def test_timer_decorator_async_function(self):
+        import asyncio
+
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        @debugger.timer
+        async def work():
+            await asyncio.sleep(0.05)
+            return 42
+
+        coro = work()
+        self.assertEqual(output, [])
+        result = asyncio.run(coro)
+        self.assertEqual(result, 42)
+        self.assertEqual(len(output), 1)
+        match = re.search(r"^ic\| work took (\d+\.\d+)(ns|us|ms|s)$", output[0])
+        self.assertIsNotNone(match)
+        value, unit = float(match.group(1)), match.group(2)
+        multiplier = {"ns": 0.000001, "us": 0.001, "ms": 1, "s": 1000}
+        self.assertGreater(value * multiplier[unit], 30)
+
+    def test_timer_decorator_async_function_exception(self):
+        import asyncio
+
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        @debugger.timer
+        async def failing_work():
+            await asyncio.sleep(0.01)
+            raise ValueError("async boom")
+
+        with self.assertRaisesRegex(ValueError, "async boom"):
+            asyncio.run(failing_work())
+        self.assertEqual(len(output), 1)
+        self.assertRegex(
+            output[0],
+            rf"^ic\| failing_work took {TIMER_DURATION_RE_DECORATOR}$",
+        )
