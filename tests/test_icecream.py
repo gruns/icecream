@@ -985,6 +985,63 @@ ic| (a,
                     else:
                         self.assertEqual(output, [])
 
+    def test_timer_decorator_generator_function(self):
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        @debugger.timer
+        def work():
+            received = yield 1
+            yield received
+            return 42
+
+        generator = work()
+        # Creating the generator runs none of its body, so there is
+        # nothing to report yet.
+        self.assertEqual(output, [])
+
+        self.assertEqual(next(generator), 1)
+        self.assertEqual(generator.send(2), 2)
+        with self.assertRaises(StopIteration) as ctx:
+            next(generator)
+        self.assertEqual(ctx.exception.value, 42)
+
+        self.assertEqual(len(output), 1)
+        self.assertRegex(
+            output[0],
+            rf"^ic\| work took {TIMER_DURATION_RE_DECORATOR}$")
+
+    def test_timer_decorator_generator_close_and_exception(self):
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        @debugger.timer
+        def closed_early():
+            yield 1
+            yield 2
+
+        @debugger.timer
+        def failing():
+            yield 1
+            raise ValueError('test error')
+
+        generator = closed_early()
+        self.assertEqual(next(generator), 1)
+        generator.close()
+        self.assertEqual(len(output), 1)
+        self.assertRegex(
+            output[0],
+            rf"^ic\| closed_early took {TIMER_DURATION_RE_DECORATOR}$")
+
+        generator = failing()
+        self.assertEqual(next(generator), 1)
+        with self.assertRaises(ValueError):
+            next(generator)
+        self.assertEqual(len(output), 2)
+        self.assertRegex(
+            output[1],
+            rf"^ic\| failing took {TIMER_DURATION_RE_DECORATOR}$")
+
     def test_timer_context_manager_basic(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             with ic.timer:
