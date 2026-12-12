@@ -574,6 +574,27 @@ class Timer:
         self._ic.outputFunction(msg)
 
     def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
+        label = getattr(func, '__name__', type(func).__name__)
+
+        # Calling a generator function only creates the generator. Its
+        # body runs during iteration, so time that instead of the call.
+        # The wrapper body likewise starts on the first next(), which
+        # keeps time spent before iteration starts out of the result.
+        if (inspect.isgeneratorfunction(func)
+                or inspect.isgeneratorfunction(
+                    getattr(type(func), '__call__', None))):
+            @functools.wraps(func)
+            def generator_wrapper(
+                    *args: Any, **kwargs: Any) -> Generator[Any, Any, Any]:
+                start_time: float = time.perf_counter()
+                try:
+                    return (yield from func(*args, **kwargs))
+                finally:
+                    duration: float = time.perf_counter() - start_time
+                    self._output(duration, label)
+
+            return generator_wrapper
+
         @functools.wraps(func)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             start_time: float = time.perf_counter()
@@ -581,7 +602,6 @@ class Timer:
                 return func(*args, **kwargs)
             finally:
                 duration: float = time.perf_counter() - start_time
-                label = getattr(func, '__name__', type(func).__name__)
                 self._output(duration, label)
 
         return wrapper
