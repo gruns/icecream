@@ -529,6 +529,20 @@ class TestIceCream(unittest.TestCase):
         assert 'EmptyRepr' in output
         assert 'SingleCharRepr' in output
 
+    def test_empty_prefix_and_empty_repr_no_source_no_crash(self):
+        class EmptyRepr:
+            def __repr__(self):
+                return ''
+
+        debugger = icecream.IceCreamDebugger(prefix='')
+        with capture_standard_streams() as (out, err):
+            debugger.configureOutput(outputFunction=icecream.stderr_print)
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                eval('debugger(EmptyRepr())', {'debugger': debugger, 'EmptyRepr': EmptyRepr})
+
+        self.assertEqual(err.getvalue(), '\n')
+
     def test_format(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             """comment"""; noop(); ic(  # noqa
