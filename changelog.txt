@@ -1,4 +1,15 @@
 ================================================================================
+v2.3.1
+================================================================================
+Fixed: IndexError when the prefix, context and output are all empty (#281).
+Fixed: importlib.reload(icecream) no longer raises ImportError (#282).
+Fixed: ic.timer no longer prints durations like "60.00s" or "1000.00ms"
+  just under a unit limit (#269).
+
+Big thanks to the community! This release was made possible by the people
+  who contributed to the library.
+
+================================================================================
 v2.3.0
 ================================================================================
 Added: ic.timer, to measure how long code takes, as a decorator or a
