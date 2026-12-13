@@ -10,6 +10,7 @@
 # License: MIT
 #
 import functools
+import importlib
 import re
 import sys
 import time
@@ -223,6 +224,11 @@ class TestIceCream(unittest.TestCase):
         assert is_non_empty_string(icecream.__contact__)
         assert is_non_empty_string(icecream.__description__)
         assert is_non_empty_string(icecream.__url__)
+
+    def test_reload_package(self):
+        self.assertIs(importlib.reload(icecream), icecream)
+        self.assertEqual(icecream.__name__, 'icecream')
+        self.assertIs(icecream.ic, ic)
 
     def test_without_args(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
