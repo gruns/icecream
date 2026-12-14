@@ -427,6 +427,20 @@ class TestIceCream(unittest.TestCase):
         assert tuple not in argumentToString.registry
         assert ic.format(x) == default_output
 
+    def test_wrapping_keeps_literal_values_without_labels(self):
+        debugger = icecream.IceCreamDebugger()
+        self.assertEqual(debugger.format('item', a, [1, 2]), "ic| 'item', a: 1, [1, 2]")
+
+        debugger.lineWrapWidth = 10
+        self.assertEqual(debugger.format('item', a, [1, 2]),
+                         "ic| 'item'\n    a: 1\n    [1, 2]")
+
+    def test_multiline_literal_uses_custom_formatter_with_context(self):
+        debugger = icecream.IceCreamDebugger(
+            includeContext=True, argToStringFunction=lambda value: value.upper())
+        lines = debugger.format('one\ntwo').splitlines()
+        self.assertEqual(lines[1:], ['    ONE', '    TWO'])
+
     def test_single_argument_long_line_not_wrapped(self):
         # A single long line with one argument is not line wrapped.
         longStr = '*' * (ic.lineWrapWidth + 1)
