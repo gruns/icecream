@@ -45,7 +45,7 @@ from pygments import highlight  # type: ignore
 # See https://gist.github.com/XVilka/8346728 for color support in various
 # terminals and thus whether to use Terminal256Formatter or
 # TerminalTrueColorFormatter.
-from pygments.formatters import Terminal256Formatter  # type: ignore
+from pygments.formatters import Terminal256Formatter, TerminalFormatter  # type: ignore
 from pygments.lexers import Python3Lexer as Py3Lexer  # type: ignore
 
 from .coloring import SolarizedDark
@@ -68,8 +68,9 @@ def has_non_ascii_chars(s: str) -> bool:
 
 
 @bindStaticVariable('formatter', Terminal256Formatter(style=SolarizedDark))
+@bindStaticVariable('formatter16', TerminalFormatter(style=SolarizedDark))
 @bindStaticVariable('lexer', Py3Lexer(ensurenl=False))
-def colorize(s: str) -> str:
+def colorize(s: str, use_256_colors: bool = True) -> str:
     self = colorize
 
     # skip syntax highlighting for strings with non-ASCII characters to avoid
@@ -77,11 +78,21 @@ def colorize(s: str) -> str:
     if has_non_ascii_chars(s):
         return s
 
-    return highlight(
-        s,
-        cast(Py3Lexer, self.lexer),  # type: ignore
-        cast(Terminal256Formatter, self.formatter)  # type: ignore
-    )  # pyright: ignore[reportFunctionMemberAccess]
+    if use_256_colors:
+        highlighted = highlight(
+            s,
+            cast(Py3Lexer, self.lexer),  # type: ignore
+            cast(Terminal256Formatter, self.formatter)  # type: ignore
+        )  # pyright: ignore[reportFunctionMemberAccess]
+    else:
+        highlighted = highlight(
+            s,
+            cast(Py3Lexer, self.lexer),  # type: ignore
+            cast(TerminalFormatter, self.formatter16)  # type: ignore
+        )  # pyright: ignore[reportFunctionMemberAccess]
+    if highlighted != s and not highlighted.endswith('\x1b[0m'):
+        highlighted += '\x1b[0m'
+    return highlighted
 
 
 @contextmanager
@@ -120,16 +131,59 @@ def _stream_is_tty(stream: object) -> bool:
     return hasattr(stream, 'isatty') and bool(getattr(stream, 'isatty')())
 
 
-def colorizedStderrPrint(s: str) -> None:
-    colored = colorize(s) if _stream_is_tty(sys.stderr) else s
+def _uses_win32_color_conversion(stream: object) -> bool:
+    """Return True when colorama will translate ANSI codes to Win32 calls.
+
+    Colorama's Win32 converter splits 256-color SGR codes like ``38;5;100m``
+    into separate parameters, misinterpreting ``100`` as a bright background
+    color that ``39m`` does not reset. Using 16-color ANSI avoids that leak.
+    """
+    if not sys.platform.startswith('win'):
+        return False
+
+    ansitowin32 = getattr(colorama, 'ansitowin32', None)
+    stream_wrapper = getattr(ansitowin32, 'StreamWrapper', None)
+    current: Any = stream
+    while stream_wrapper is not None and isinstance(current, stream_wrapper):
+        converter = getattr(current, '_StreamWrapper__convertor', None)
+        if getattr(converter, 'convert', False):
+            return True
+        wrapped = getattr(current, '_StreamWrapper__wrapped', None)
+        if wrapped is None or wrapped is current:
+            return False
+        current = wrapped
+
+    ansi_converter_cls = getattr(colorama, 'AnsiToWin32', None)
+    if ansi_converter_cls is None:
+        return False
+    if isinstance(ansi_converter_cls, type) and isinstance(
+        current, ansi_converter_cls
+    ):
+        return bool(getattr(current, 'convert', False))
+    try:
+        return bool(ansi_converter_cls(current).convert)
+    except Exception:
+        return False
+
+
+def _colorized_print(
+    s: str, stream: object, print_fn: Callable[..., None]
+) -> None:
+    if _stream_is_tty(stream):
+        use_256 = not _uses_win32_color_conversion(stream)
+        colored = colorize(s, use_256_colors=use_256)
+    else:
+        colored = s
     with supportTerminalColorsInWindows():
-        stderr_print(colored)
+        print_fn(colored)
+
+
+def colorizedStderrPrint(s: str) -> None:
+    _colorized_print(s, sys.stderr, stderr_print)
 
 
 def colorizedStdoutPrint(s: str) -> None:
-    colored = colorize(s) if _stream_is_tty(sys.stdout) else s
-    with supportTerminalColorsInWindows():
-        print(colored)
+    _colorized_print(s, sys.stdout, stdout_print)
 
 
 def safe_pformat(obj: object, *args: Any, **kwargs: Any) -> str:
