@@ -393,7 +393,6 @@ class IceCreamDebugger:
         def argPrefix(arg: str) -> str:
             return '%s: ' % arg
 
-        pairs = [(arg, self.argToStringFunction(val)) for arg, val in pairs]
         # For cleaner output, if <arg> is a literal, eg 3, "a string",
         # b'bytes', etc, only output the value, not the argument and the
         # value, because the argument and the value will be identical or
@@ -407,8 +406,12 @@ class IceCreamDebugger:
         #
         # When the source for an arg is missing we also only print the value,
         # since we can't know anything about the argument itself.
+        pairs = [
+            (Sentinel.absent if arg is Sentinel.absent or isLiteral(arg) else arg,
+             self.argToStringFunction(val))
+            for arg, val in pairs]
         pairStrs = [
-            val if (arg is Sentinel.absent or isLiteral(arg))
+            val if arg is Sentinel.absent
             else (argPrefix(arg) + val)
             for arg, val in pairs]
 
