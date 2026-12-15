@@ -572,6 +572,34 @@ class TestIceCream(unittest.TestCase):
         pairs = parse_output_into_pairs(out, err, 1)[0]
         assert pairs == [('a', '1'), ('b', '2')]
 
+    @unittest.skipUnless(
+        sys.version_info >= (3, 10)
+        and not (sys.implementation.name == 'pypy' and sys.version_info[:2] == (3, 10)),
+        'requires reliable f-string AST columns',
+    )
+    def test_call_inside_fstring(self):
+        with disable_coloring(), capture_standard_streams() as (out, err):
+            s = f"{ic(a + 1)} {ic(a, b)}"
+
+        assert s == "2 (1, 2)"
+        pairs = parse_output_into_pairs(out, err, 2)
+        assert pairs == [[('a + 1', '2')], [('a', '1'), ('b', '2')]]
+
+    def test_call_on_later_line_of_multiline_fstring(self):
+        with disable_coloring(), capture_standard_streams() as (out, err):
+            s = f"""
+foo
+{ic(a + 1)} {ic(a +
+                b)}"""
+
+        assert s == "\nfoo\n2 3"
+        if (sys.version_info < (3, 10)
+                or (sys.implementation.name == 'pypy' and sys.version_info[:2] == (3, 10))):
+            assert err.getvalue().splitlines() == ['ic| : 2', 'ic| : 3']
+        else:
+            assert err.getvalue().splitlines() == [
+                'ic| a + 1: 2', 'ic| a +', '    b: 3']
+
     def test_no_source_available_prints_values(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             with warnings.catch_warnings():

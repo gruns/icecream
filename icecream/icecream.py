@@ -216,10 +216,21 @@ def call_or_value(obj: object) -> object:
     return obj() if callable(obj) else obj
 
 
+# CPython before 3.10 and PyPy 3.10 can report incorrect columns in f-strings.
+_FSTRING_SOURCE_POSITIONS_RELIABLE = (
+    sys.version_info >= (3, 10)
+    and not (sys.implementation.name == 'pypy' and sys.version_info[:2] == (3, 10))
+)
+
+
 class Source(executing.Source):
     def get_text_with_indentation(self, node: ast.expr) -> str:
         result = self.asttokens().get_text(node)
-        if '\n' in result:
+        if not result and _FSTRING_SOURCE_POSITIONS_RELIABLE:
+            # asttokens can't map nodes inside f-strings. Use the AST
+            # positions only on interpreters that report reliable columns.
+            result = dedent(ast.get_source_segment(self.text, node, padded=True) or '')
+        elif '\n' in result:
             result = ' ' * node.first_token.start[1] + result  # type: ignore[attr-defined]
             result = dedent(result)
         result = result.strip()
