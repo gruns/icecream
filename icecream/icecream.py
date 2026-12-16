@@ -375,9 +375,19 @@ class IceCreamDebugger:
         if callNode is not None:
             assert isinstance(callNode, ast.Call)
             source = cast(Source, Source.for_frame(callFrame))
-            sanitizedArgStrs = [
+            sanitizedArgStrs: List[Union[str, Sentinel]] = [
                 source.get_text_with_indentation(arg)
                 for arg in callNode.args]
+            # Only arguments outside the first and last unpacking have
+            # known positions without evaluating the expressions again.
+            stars = [i for i, arg in enumerate(callNode.args)
+                     if isinstance(arg, ast.Starred)]
+            if stars:
+                first, last = stars[0], stars[-1]
+                suffix = sanitizedArgStrs[last + 1:]
+                count = len(args) - first - len(suffix)
+                sanitizedArgStrs = (sanitizedArgStrs[:first] +
+                                    [Sentinel.absent] * count + suffix)
         else:
             warnings.warn(
                 NO_SOURCE_AVAILABLE_WARNING_MESSAGE,
