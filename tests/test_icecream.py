@@ -254,6 +254,14 @@ class TestIceCream(unittest.TestCase):
             ic(a)
         assert parse_output_into_pairs(out, err, 1)[0][0] == ('a', '1')
 
+    def test_starred_arguments(self):
+        debugger = icecream.IceCreamDebugger()
+        values = [2, 3]
+        self.assertEqual(debugger.format(*values), 'ic| 2, 3')
+        self.assertEqual(debugger.format(a, *values, c), 'ic| a: 1, 2, 3, c: 3')
+        self.assertEqual(debugger.format(*[], c), 'ic| c: 3')
+        self.assertEqual(debugger.format(*values, *[], c), 'ic| 2, 3, c: 3')
+
     def test_multiple_arguments(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             ic(a, b)
