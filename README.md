@@ -340,6 +340,28 @@ in a custom fashion.
 ic| 7: 7, 'hello': [!string 'hello' with length 5!]
 ```
 
+To display floats inside dictionaries, lists, and tuples with up to three
+significant digits, pass a custom `pprint.PrettyPrinter`'s `pformat` method to
+`argToStringFunction`.
+
+```python
+from pprint import PrettyPrinter
+
+from icecream import ic
+
+
+class SignificantDigitsPrinter(PrettyPrinter):
+    def format(self, obj, context, maxlevels, level):
+        if isinstance(obj, float):
+            return format(obj, '.3g'), False, False
+        return super().format(obj, context, maxlevels, level)
+
+
+ic.configureOutput(argToStringFunction=SignificantDigitsPrinter().pformat)
+data = {'values': (1.23456, [3.43567e-8])}
+ic(data)  # ic| data: {'values': (1.23, [3.44e-08])}
+```
+
 The default `argToStringFunction` is `icecream.argumentToString`, and
 has methods to `register` and `unregister` functions to be dispatched
 for specific classes using `functools.singledispatch`. It also has a
