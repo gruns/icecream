@@ -322,10 +322,8 @@ ic(2)  # Printed to stderr.
 ```
 
 `argToStringFunction`, if provided, is called with argument values to be
-serialized to displayable strings. The default is PrettyPrint's
-[pprint.pformat()](https://docs.python.org/3/library/pprint.html#pprint.pformat),
-but this can be changed to, for example, handle non-standard datatypes
-in a custom fashion.
+serialized to displayable strings. This can be changed to, for example,
+handle non-standard datatypes in a custom fashion.
 
 ```pycon
 >>> from icecream import ic
@@ -340,10 +338,15 @@ in a custom fashion.
 ic| 7: 7, 'hello': [!string 'hello' with length 5!]
 ```
 
-The default `argToStringFunction` is `icecream.argumentToString`, and
-has methods to `register` and `unregister` functions to be dispatched
-for specific classes using `functools.singledispatch`. It also has a
-`registry` property to view registered functions.
+The default `argToStringFunction` is `icecream.argumentToString`, not
+[pprint.pformat()](https://docs.python.org/3/library/pprint.html#pprint.pformat).
+It formats most values with a `pprint.pformat()`-based formatter, but
+handles strings itself: a string containing newlines is shown as a
+triple-quoted string with the newlines preserved, rather than with the
+newlines escaped as `pprint.pformat()` would show it. It also has methods
+to `register` and `unregister` functions to be dispatched for specific
+classes using `functools.singledispatch`, and a `registry` property to
+view registered functions.
 
 ```pycon
 >>> from icecream import ic, argumentToString
