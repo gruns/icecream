@@ -13,6 +13,7 @@
 from .icecream import *  # noqa
 from .builtins import install, uninstall
 
-# Import all variables in __version__.py without explicit imports.
-from . import __version__
-globals().update(dict((k, v) for k, v in __version__.__dict__.items()))
+from .__version__ import (
+    __author__, __contact__, __description__, __license__, __title__, __url__,
+    __version__,
+)

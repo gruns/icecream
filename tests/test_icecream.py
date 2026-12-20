@@ -9,6 +9,8 @@
 #
 # License: MIT
 #
+import functools
+import importlib
 import re
 import sys
 import time
@@ -222,6 +224,11 @@ class TestIceCream(unittest.TestCase):
         assert is_non_empty_string(icecream.__contact__)
         assert is_non_empty_string(icecream.__description__)
         assert is_non_empty_string(icecream.__url__)
+
+    def test_reload_package(self):
+        self.assertIs(importlib.reload(icecream), icecream)
+        self.assertEqual(icecream.__name__, 'icecream')
+        self.assertIs(icecream.ic, ic)
 
     def test_without_args(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
@@ -534,6 +541,20 @@ class TestIceCream(unittest.TestCase):
         output = err.getvalue()
         assert 'EmptyRepr' in output
         assert 'SingleCharRepr' in output
+
+    def test_empty_prefix_and_empty_repr_no_source_no_crash(self):
+        class EmptyRepr:
+            def __repr__(self):
+                return ''
+
+        debugger = icecream.IceCreamDebugger(prefix='')
+        with capture_standard_streams() as (out, err):
+            debugger.configureOutput(outputFunction=icecream.stderr_print)
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                eval('debugger(EmptyRepr())', {'debugger': debugger, 'EmptyRepr': EmptyRepr})
+
+        self.assertEqual(err.getvalue(), '\n')
 
     def test_format(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
@@ -877,6 +898,18 @@ ic| (a,
             lines[1], rf"^ic\| outer_method took {TIMER_DURATION_RE_DECORATOR}$"
         )
 
+    def test_timer_format_duration_rounds_up_into_next_unit(self):
+        timer = ic.timer
+        self.assertEqual(timer.format_duration(0.9999996), "1.00s")
+        self.assertEqual(timer.format_duration(0.0009999996), "1.00ms")
+        self.assertEqual(timer.format_duration(9.99999999e-7), "1.00us")
+        self.assertEqual(timer.format_duration(59.999), "1m 0.00s")
+        self.assertEqual(timer.format_duration(119.996), "2m 0.00s")
+        self.assertEqual(timer.format_duration(3599.999), "1h 0m 0.00s")
+        self.assertEqual(timer.format_duration(3661.5), "1h 1m 1.50s")
+        self.assertEqual(timer.format_duration(3252.905), "54m 12.91s")
+        self.assertEqual(timer.format_duration(0.5), "500.00ms")
+
     def test_timer_decorator_return_value(self):
         @ic.timer
         def add(x: int, y: int) -> int:
@@ -944,6 +977,52 @@ ic| (a,
         wrapped = ic.timer(original)
         self.assertEqual(wrapped.__name__, original.__name__)
         self.assertEqual(wrapped.__doc__, original.__doc__)
+
+    def test_timer_decorator_unnamed_callables(self):
+        class Adder:
+            def __call__(self, value, increment=1):
+                return value + increment
+
+        for enabled in (True, False):
+            for func in (Adder(), functools.partial(Adder(), increment=3)):
+                with self.subTest(enabled=enabled, callable=type(func).__name__):
+                    output = []
+                    debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+                    debugger.enabled = enabled
+                    wrapped = debugger.timer(func)
+                    self.assertEqual(wrapped(4, increment=2), 6)
+                    self.assertIs(wrapped.__wrapped__, func)
+                    if enabled:
+                        self.assertRegex(
+                            output[0],
+                            rf"^ic\| {type(func).__name__} took {TIMER_DURATION_RE_DECORATOR}$"
+                        )
+                    else:
+                        self.assertEqual(output, [])
+
+    def test_timer_decorator_unnamed_callable_exception(self):
+        error = ValueError('original failure')
+
+        class Failing:
+            def __call__(self):
+                raise error
+
+        for enabled in (True, False):
+            for func in (Failing(), functools.partial(Failing())):
+                with self.subTest(enabled=enabled, callable=type(func).__name__):
+                    output = []
+                    debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+                    debugger.enabled = enabled
+                    with self.assertRaises(ValueError) as caught:
+                        debugger.timer(func)()
+                    self.assertIs(caught.exception, error)
+                    if enabled:
+                        self.assertRegex(
+                            output[0],
+                            rf"^ic\| {type(func).__name__} took {TIMER_DURATION_RE_DECORATOR}$"
+                        )
+                    else:
+                        self.assertEqual(output, [])
 
     def test_timer_context_manager_basic(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
