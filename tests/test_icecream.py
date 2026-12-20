@@ -17,6 +17,7 @@ import time
 import unittest
 import warnings
 
+from unittest.mock import patch
 from io import StringIO
 from contextlib import contextmanager
 from os.path import basename, splitext, realpath
@@ -149,7 +150,7 @@ def line_is_context(line):
 def line_is_abs_path_context(line):
     line = strip_prefix(line)  # ic| /absolute/path/to/f.py:33 in foo()
     sourceLocation, function = line.split(' in ')  # /absolute/path/to/f.py:33 in foo()
-    filepath, lineNumber = sourceLocation.split(':')  # /absolute/path/to/f.py:33
+    filepath, lineNumber = sourceLocation.rsplit(':', 1)  # /absolute/path/to/f.py:33
     path, ext = splitext(filepath)
 
     return (
@@ -501,6 +502,13 @@ class TestIceCream(unittest.TestCase):
 
         pair = parse_output_into_pairs(out, err, 3)[1][0]
         assert pair == ('multilineStr', ic.argToStringFunction(multilineStr))
+
+    def test_windows_abs_path_context(self):
+        with patch(__name__ + '.MY_FILEPATH', r'C:\src\test_icecream.py'):
+            self.assertTrue(line_is_abs_path_context(
+                r'ic| C:\src\test_icecream.py:33 in foo()'))
+            self.assertFalse(line_is_abs_path_context(
+                r'ic| D:\src\test_icecream.py:33 in foo()'))
 
     def test_context_abs_path_multi_line(self):
         multilineStr = 'line1\nline2'
