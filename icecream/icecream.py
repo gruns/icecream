@@ -304,7 +304,7 @@ def _(obj: str) -> str:
 
 class IceCreamDebugger:
     _pairDelimiter = ', '  # Used by the tests in tests/.
-    lineWrapWidth = DEFAULT_LINE_WRAP_WIDTH
+    lineWrapWidth: Optional[int] = DEFAULT_LINE_WRAP_WIDTH
     contextDelimiter = DEFAULT_CONTEXT_DELIMITER
     outputFunction: Callable[..., None]
 
