@@ -1042,6 +1042,18 @@ ic| (a,
             output[1],
             rf"^ic\| failing took {TIMER_DURATION_RE_DECORATOR}$")
 
+    def test_timer_decorator_generator_validates_arguments_on_call(self):
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        @debugger.timer
+        def stream(*, topic):
+            yield topic
+
+        with self.assertRaises(TypeError):
+            stream(topik='weather')
+        self.assertEqual(output, [])
+
     def test_timer_context_manager_basic(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             with ic.timer:
