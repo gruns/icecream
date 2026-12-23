@@ -425,7 +425,7 @@ ic| name: 'icecream'
     flavors: ['vanilla', 'chocolate', 'mint']
 ```
 
-`lineWrapWidth` is 70 by default.
+`lineWrapWidth` is 70 by default. Set it to `None` to turn off wrapping.
 
 `noColor`, if provided and True, turns off colored output.
 
