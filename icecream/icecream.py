@@ -304,7 +304,7 @@ def _(obj: str) -> str:
 
 class IceCreamDebugger:
     _pairDelimiter = ', '  # Used by the tests in tests/.
-    lineWrapWidth = DEFAULT_LINE_WRAP_WIDTH
+    lineWrapWidth: Optional[int] = DEFAULT_LINE_WRAP_WIDTH
     contextDelimiter = DEFAULT_CONTEXT_DELIMITER
     outputFunction: Callable[..., None]
 
@@ -417,7 +417,10 @@ class IceCreamDebugger:
 
         contextDelimiter = self.contextDelimiter if context else ''
         allPairs = prefix + context + contextDelimiter + allArgsOnOneLine
-        firstLineTooLong = bool(allPairs) and len(allPairs.splitlines()[0]) > self.lineWrapWidth
+        firstLineTooLong = (
+            bool(allPairs) and self.lineWrapWidth is not None and
+            len(allPairs.splitlines()[0]) > self.lineWrapWidth
+        )
 
         if multilineArgs or firstLineTooLong:
             # ic| foo.py:11 in foo()
@@ -497,7 +500,7 @@ class IceCreamDebugger:
         argToStringFunction: Union[Callable, Literal[Sentinel.absent]] = Sentinel.absent,
         includeContext: Union[bool, Literal[Sentinel.absent]] = Sentinel.absent,
         contextAbsPath: Union[bool, Literal[Sentinel.absent]] = Sentinel.absent,
-        lineWrapWidth: Union[bool, Literal[Sentinel.absent]] = Sentinel.absent,
+        lineWrapWidth: Union[int, None, Literal[Sentinel.absent]] = Sentinel.absent,
         noColor: Union[bool, Literal[Sentinel.absent]] = Sentinel.absent,
     ) -> None:
         noParameterProvided = all(
