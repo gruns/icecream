@@ -570,9 +570,9 @@ class Timer:
     def _output(self, duration: float, label: str = "") -> None:
         if not self._ic.enabled:
             return
-        prefix = cast(str, call_or_value(self._ic.prefix))
         formatted_time = self.format_duration(duration)
         if label:
+            prefix = cast(str, call_or_value(self._ic.prefix))
             msg = f"{prefix}{label} took {formatted_time}"
         else:
             msg = f"{formatted_time}"

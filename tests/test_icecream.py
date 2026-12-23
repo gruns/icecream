@@ -1024,6 +1024,34 @@ ic| (a,
 
         self.assertRegex(err.getvalue(), TIMER_DURATION_RE_CONTEXT_MANAGER)
 
+    def test_timer_context_manager_does_not_consume_prefix(self):
+        prefixes = iter(['first: ', 'second: '])
+        output = []
+        debugger = icecream.IceCreamDebugger(
+            prefix=lambda: next(prefixes), outputFunction=output.append)
+
+        with debugger.timer:
+            noop()
+        debugger.timer(noop)()
+
+        self.assertRegex(output[0], rf"^{TIMER_DURATION_RE_CONTEXT_MANAGER}$")
+        self.assertRegex(output[1], rf"^first: noop took {TIMER_DURATION_RE_DECORATOR}$")
+
+    def test_timer_context_manager_preserves_error_with_callable_prefix(self):
+        def unavailable_prefix():
+            raise RuntimeError('prefix unavailable')
+
+        output = []
+        debugger = icecream.IceCreamDebugger(
+            prefix=unavailable_prefix, outputFunction=output.append)
+        error = ValueError('original failure')
+        with self.assertRaises(ValueError) as ctx:
+            with debugger.timer:
+                raise error
+
+        self.assertIs(ctx.exception, error)
+        self.assertRegex(output[0], rf"^{TIMER_DURATION_RE_CONTEXT_MANAGER}$")
+
     def test_timer_context_manager_measures_elapsed_time(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
             with ic.timer:
