@@ -9,6 +9,7 @@
 #
 # License: MIT
 #
+import enum
 import functools
 import importlib
 import re
@@ -426,6 +427,47 @@ class TestIceCream(unittest.TestCase):
         argumentToString.unregister(tuple)
         assert tuple not in argumentToString.registry
         assert ic.format(x) == default_output
+
+    def test_string_enum_repr(self):
+        class Color(str, enum.Enum):
+            RED = 'red'
+
+        members = [Color.RED]
+        if hasattr(enum, 'StrEnum'):  # Python 3.11+.
+            members.append(enum.StrEnum('Shade', {'DARK': 'dark'}).DARK)
+
+        for member in members:
+            with self.subTest(member=repr(member)):
+                assert ic.format(member) == ic.prefix + 'member: ' + repr(member)
+                assert argumentToString([member]) == '[%r]' % member
+
+        # Plain strings and other str subclasses are unaffected.
+        class Name(str):
+            pass
+
+        for cls in (str, Name):
+            assert argumentToString(cls('red')) == "'red'"
+            assert argumentToString(cls('a\nb')) == "'''a\nb'''"
+
+    def test_string_enum_registration_priority(self):
+        class Color(str, enum.Enum):
+            RED = 'red'
+
+        default_output = argumentToString(Color.RED)
+
+        # The most specific registration wins: Color, then Enum.
+        argumentToString.register(enum.Enum, lambda obj: 'enum handler')
+        try:
+            assert argumentToString(Color.RED) == 'enum handler'
+            argumentToString.register(Color, lambda obj: 'color handler')
+            try:
+                assert argumentToString(Color.RED) == 'color handler'
+            finally:
+                argumentToString.unregister(Color)
+            assert argumentToString(Color.RED) == 'enum handler'
+        finally:
+            argumentToString.unregister(enum.Enum)
+        assert argumentToString(Color.RED) == default_output
 
     def test_single_argument_long_line_not_wrapped(self):
         # A single long line with one argument is not line wrapped.

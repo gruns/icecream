@@ -268,6 +268,7 @@ class _SingleDispatchCallable:
         raise NotImplementedError("This is a marker class, not a real thing you should use")
 
     register: Callable[[Type], Callable]
+    dispatch: Callable[[Type], Callable[..., str]]
 
 
 def singledispatch(func: Callable) -> _SingleDispatchCallable:
@@ -297,6 +298,10 @@ def argumentToString(obj: object) -> str:
 
 @argumentToString.register(str)
 def _(obj: str) -> str:
+    if isinstance(obj, enum.Enum):
+        # str precedes Enum in the MRO of string-backed enums. Use the handler
+        # registered for Enum, if any, else the generic formatter.
+        return argumentToString.dispatch(enum.Enum)(obj)
     if '\n' in obj:
         return "'''" + obj + "'''"
     return "'" + obj.replace('\\', '\\\\') + "'"
