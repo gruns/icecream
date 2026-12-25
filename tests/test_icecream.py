@@ -17,8 +17,8 @@ import time
 import unittest
 import warnings
 
-from io import StringIO
-from contextlib import contextmanager
+from io import StringIO, UnsupportedOperation
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from os.path import basename, splitext, realpath
 
 import icecream
@@ -681,6 +681,20 @@ ic| (a,
             ic({1: 'str'})  # Output should be colored with ANSI control codes.
 
         assert has_ansi_escape_codes(err.getvalue())
+
+    def test_output_when_isatty_is_unsupported(self):
+        class RedirectedStream(StringIO):
+            def isatty(self):
+                raise UnsupportedOperation('no terminal')
+
+        debugger = icecream.IceCreamDebugger()
+        for redirect, use_stream in ((redirect_stderr, debugger.use_stderr),
+                                     (redirect_stdout, debugger.use_stdout)):
+            with self.subTest(stream=redirect.__name__):
+                use_stream()
+                with redirect(RedirectedStream()) as stream:
+                    debugger(42)
+                self.assertEqual(stream.getvalue(), 'ic| 42\n')
 
     def test_configure_output_with_no_parameters(self):
         with self.assertRaises(TypeError):

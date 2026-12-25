@@ -114,22 +114,29 @@ def isLiteral(s: str) -> bool:
 
 
 def _stream_is_tty(stream: object) -> bool:
-    # isatty() returns True only when the stream is connected to a real
-    # terminal (not a pipe, file redirect, or captured output).  We guard
-    # with hasattr() because some custom stream objects omit the method.
-    return hasattr(stream, 'isatty') and bool(getattr(stream, 'isatty')())
+    # A writable stream may omit isatty or raise io.UnsupportedOperation.
+    try:
+        return bool(getattr(stream, 'isatty')())
+    except (AttributeError, OSError):
+        return False
 
 
 def colorizedStderrPrint(s: str) -> None:
-    colored = colorize(s) if _stream_is_tty(sys.stderr) else s
+    if not _stream_is_tty(sys.stderr):
+        stderr_print(s)
+        return
+    colored = colorize(s)
     with supportTerminalColorsInWindows():
         stderr_print(colored)
 
 
 def colorizedStdoutPrint(s: str) -> None:
-    colored = colorize(s) if _stream_is_tty(sys.stdout) else s
+    if not _stream_is_tty(sys.stdout):
+        stdout_print(s)
+        return
+    colored = colorize(s)
     with supportTerminalColorsInWindows():
-        print(colored)
+        stdout_print(colored)
 
 
 def safe_pformat(obj: object, *args: Any, **kwargs: Any) -> str:
