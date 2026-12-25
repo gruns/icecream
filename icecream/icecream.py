@@ -372,17 +372,19 @@ class IceCreamDebugger:
         args: Sequence[object]
     ) -> str:
         callNode = Source.executing(callFrame).node
-        if callNode is not None:
-            assert isinstance(callNode, ast.Call)
-            source = cast(Source, Source.for_frame(callFrame))
-            sanitizedArgStrs = [
-                source.get_text_with_indentation(arg)
-                for arg in callNode.args]
-        else:
+        sanitizedArgStrs: Sequence[Union[str, Sentinel]]
+        if callNode is None:
             warnings.warn(
                 NO_SOURCE_AVAILABLE_WARNING_MESSAGE,
                 category=RuntimeWarning, stacklevel=4)
             sanitizedArgStrs = [Sentinel.absent] * len(args)
+        elif not isinstance(callNode, ast.Call):
+            sanitizedArgStrs = [Sentinel.absent] * len(args)
+        else:
+            source = cast(Source, Source.for_frame(callFrame))
+            sanitizedArgStrs = [
+                source.get_text_with_indentation(arg)
+                for arg in callNode.args]
 
         pairs = list(zip(sanitizedArgStrs, cast(List[str], args)))
 

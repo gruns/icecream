@@ -11,6 +11,7 @@
 #
 import functools
 import importlib
+import inspect
 import re
 import sys
 import time
@@ -1073,3 +1074,100 @@ ic| (a,
         with self.assertRaises(RuntimeError) as ctx:
             timer.__exit__(None, None, None)
         self.assertIn("__enter__", str(ctx.exception))
+
+    def test_non_call_ast_nodes_decorators(self):
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+
+            @debugger
+            def fn():
+                return 42
+
+            @debugger
+            async def afn():
+                return 43
+
+            @debugger
+            class Cls:
+                pass
+
+        # On Python 3.11+, executing's PositionNodeFinder resolves all
+        # decorator AST nodes (so no RuntimeWarning is emitted).
+        if sys.version_info >= (3, 11):
+            self.assertEqual(caught, [])
+        self.assertEqual(fn(), 42)
+        self.assertTrue(inspect.iscoroutinefunction(afn))
+        self.assertTrue(isinstance(Cls(), Cls))
+        self.assertEqual(len(output), 3)
+        self.assertEqual(output[0], 'ic| ' + debugger.argToStringFunction(fn))
+        self.assertEqual(output[1], 'ic| ' + debugger.argToStringFunction(afn))
+        self.assertEqual(output[2], 'ic| ' + debugger.argToStringFunction(Cls))
+
+    def test_non_call_ast_nodes_descriptors_and_dunders(self):
+        output = []
+        debugger = icecream.IceCreamDebugger(outputFunction=output.append)
+
+        class Obj:
+            prop = property(debugger)
+            formatted_prop = property(debugger.format)
+            __getitem__ = debugger
+            __add__ = debugger
+            __getattr__ = debugger
+            __exit__ = debugger
+
+            def __enter__(self):
+                return self
+
+            def __repr__(self):
+                return '<Obj>'
+
+        obj = Obj()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            self.assertIs(obj.prop, obj)
+            self.assertEqual(obj.formatted_prop, 'ic| <Obj>')
+            self.assertEqual(obj[42], 42)
+            self.assertEqual(obj + 1, 1)
+            self.assertEqual(obj.missing, 'missing')
+        self.assertEqual(caught, [])
+
+        with warnings.catch_warnings(record=True) as with_caught:
+            warnings.simplefilter('always')
+            with obj:
+                pass
+        # On Python < 3.11, executing's SentinelNodeFinder does not map
+        # `with` __exit__ calls to an AST node and legitimately warns.
+        if sys.version_info >= (3, 11):
+            self.assertEqual(with_caught, [])
+
+        self.assertEqual(output, [
+            'ic| <Obj>',
+            'ic| 42',
+            'ic| 1',
+            "ic| 'missing'",
+            'ic| None, None, None',
+        ])
+
+    def test_non_call_ast_node_with_context(self):
+        output = []
+        debugger = icecream.IceCreamDebugger(
+            outputFunction=output.append, includeContext=True)
+
+        class Box:
+            __getitem__ = debugger
+
+        box = Box()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            self.assertEqual(box[7], 7)
+
+        self.assertEqual(caught, [])
+        self.assertEqual(len(output), 1)
+        self.assertRegex(
+            output[0],
+            r'^ic\| test_icecream\.py:\d+ in '
+            r'test_non_call_ast_node_with_context\(\)- 7$'
+        )
