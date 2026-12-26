@@ -736,6 +736,13 @@ ic| (a,
         self.assertIn("hello", s)
         self.assertIn("world", s)
 
+    def test_colorize_preserves_surrounding_newlines(self):
+        debugger = icecream.IceCreamDebugger(prefix='\n\nic| ')
+        message = debugger.format(42) + '\n'
+        colored = icecream.colorize(message)
+        self.assertTrue(has_ansi_escape_codes(colored))
+        self.assertEqual(re.sub(r'\x1b\[[0-9;]*m', '', colored), message)
+
     def test_non_ascii_characters_no_syntax_highlighting(self):
         """Test that non-ASCII characters skip syntax highlighting to avoid encoding issues."""
         # Test the helper function

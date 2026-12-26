@@ -68,7 +68,7 @@ def has_non_ascii_chars(s: str) -> bool:
 
 
 @bindStaticVariable('formatter', Terminal256Formatter(style=SolarizedDark))
-@bindStaticVariable('lexer', Py3Lexer(ensurenl=False))
+@bindStaticVariable('lexer', Py3Lexer(ensurenl=False, stripnl=False))
 def colorize(s: str) -> str:
     self = colorize
 
