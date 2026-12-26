@@ -299,7 +299,7 @@ def argumentToString(obj: object) -> str:
 def _(obj: str) -> str:
     if '\n' in obj:
         return "'''" + obj + "'''"
-    return "'" + obj.replace('\\', '\\\\') + "'"
+    return "'" + obj.replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 
 class IceCreamDebugger:

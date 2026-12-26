@@ -398,6 +398,10 @@ class TestIceCream(unittest.TestCase):
         pairs = parse_output_into_pairs(out, err, 2)
         assert pairs == [[('a', '1')], [('c', '3')]]
 
+    def test_string_with_apostrophe(self):
+        self.assertEqual(argumentToString("can't"), r"'can\'t'")
+        self.assertEqual(argumentToString("a\\'b"), r"'a\\\'b'")
+
     def test_arg_to_string_function(self):
         def hello(obj):
             return 'zwei'
