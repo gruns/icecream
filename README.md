@@ -321,6 +321,21 @@ ic.use_stderr()
 ic(2)  # Printed to stderr.
 ```
 
+To append debug output to a file, create a separate debugger with a custom
+output function:
+
+```python
+from functools import partial
+from icecream import IceCreamDebugger
+
+with open('debug.log', 'a', encoding='utf-8') as log:
+    file_ic = IceCreamDebugger(outputFunction=partial(print, file=log))
+    file_ic({'status': 'ready'})
+```
+
+`print()` adds a newline after each call, and append mode keeps earlier output.
+Only call `file_ic()` while the file is open.
+
 `argToStringFunction`, if provided, is called with argument values to be
 serialized to displayable strings. The default is PrettyPrint's
 [pprint.pformat()](https://docs.python.org/3/library/pprint.html#pprint.pformat),
