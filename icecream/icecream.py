@@ -33,6 +33,7 @@ from typing import (
 )
 import warnings
 from datetime import datetime
+from decimal import InvalidOperation
 import functools
 from contextlib import contextmanager
 from os.path import basename, realpath
@@ -162,7 +163,7 @@ def safe_pformat(obj: object, *args: Any, **kwargs: Any) -> str:
             formatted = _pformat({'width': 120})
         else:
             formatted = _pformat(None)
-    except TypeError as e:
+    except (TypeError, InvalidOperation) as e:
         # Sorting likely tripped on symbolic/elementwise comparisons.
         warnings.warn(f"pprint failed ({e}); retrying without dict sorting")
         try:

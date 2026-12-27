@@ -760,6 +760,18 @@ ic| (a,
         self.assertIn('Hello World', output)
         self.assertTrue(has_ansi_escape_codes(output))  # Has syntax highlighting
 
+    def test_decimal_nan_dict_key(self):
+        from decimal import Decimal, InvalidOperation, localcontext
+
+        values = {Decimal('NaN'): 'missing', Decimal('1'): 'known'}
+        with localcontext() as ctx:
+            ctx.traps[InvalidOperation] = True
+            with self.assertWarnsRegex(UserWarning, 'retrying without dict sorting'):
+                output = ic.format(values)
+
+        self.assertIn("Decimal('NaN'): 'missing'", output)
+        self.assertIn("Decimal('1'): 'known'", output)
+
     def test_sympy_solve_result_does_not_crash(self):
         """Regression: ic() must handle SymPy solve() outputs."""
 
