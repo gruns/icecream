@@ -398,6 +398,23 @@ class TestIceCream(unittest.TestCase):
         pairs = parse_output_into_pairs(out, err, 2)
         assert pairs == [[('a', '1')], [('c', '3')]]
 
+    def test_debuggers_can_be_disabled_independently(self):
+        messages = []
+        local = icecream.IceCreamDebugger(outputFunction=messages.append)
+        with disable_coloring(), capture_standard_streams() as (out, err):
+            ic.disable()
+            try:
+                self.assertEqual(ic(local(42)), 42)
+            finally:
+                ic.enable()
+            self.assertEqual(len(messages), 1)
+            self.assertEqual(err.getvalue(), '')
+
+            local.disable()
+            self.assertEqual(ic(local(7)), 7)
+            self.assertEqual(len(messages), 1)
+            self.assertIn('7', err.getvalue())
+
     def test_arg_to_string_function(self):
         def hello(obj):
             return 'zwei'
