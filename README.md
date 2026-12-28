@@ -147,6 +147,37 @@ ic| b: 3
 ```
 
 
+### Enable output in just one module
+
+Modules that use `from icecream import ic` share one debugger. Calling
+`ic.disable()` in one of them silences that instance everywhere.
+
+For independent control, create a debugger in the module you want to trace.
+For example, to keep output from `parser.py` while disabling the shared
+debugger in your application entry point:
+
+```python
+# parser.py
+from icecream import IceCreamDebugger
+
+ic = IceCreamDebugger(prefix="parser | ")
+
+def parse_count(text):
+    return ic(int(text))
+```
+
+```python
+# main.py
+from icecream import ic
+from parser import parse_count
+
+ic.disable()
+count = ic(parse_count("42"))
+```
+
+Only the parser prints a message. Both calls still return `42`. To silence
+the parser independently, call `parser.ic.disable()` after importing `parser`.
+
 ### Miscellaneous
 
 `ic.format(*args)` is like `ic()` but the output is returned as a string instead
