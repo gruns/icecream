@@ -249,7 +249,11 @@ def foo():
 `install()` adds `ic()` to the
 [builtins](https://docs.python.org/3.8/library/builtins.html) module,
 which is shared amongst all files imported by the interpreter.
-Similarly, `ic()` can later be `uninstall()`ed, too.
+Call `uninstall()` to remove it. If the name already existed, IceCream
+restores its previous value. For example, after `install('breakpoint')`,
+`uninstall('breakpoint')` restores Python's built-in debugger hook.
+Installing again under the same name still takes only one `uninstall()`
+to undo. If other code has since replaced that name, IceCream leaves it alone.
 
 `ic()` can also be imported in a manner that fails gracefully if
 IceCream isn't installed, like in production environments (i.e. not
