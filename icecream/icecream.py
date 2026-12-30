@@ -132,6 +132,13 @@ def colorizedStdoutPrint(s: str) -> None:
         print(colored)
 
 
+def is_container(obj: object) -> bool:
+    try:
+        return isinstance(obj, (list, tuple, dict, set))
+    except ReferenceError:  # E.g. a weakref.proxy() whose object is gone.
+        return False
+
+
 def safe_pformat(obj: object, *args: Any, **kwargs: Any) -> str:
     """pprint.pformat() with a couple of small safety/usability tweaks.
 
@@ -156,7 +163,7 @@ def safe_pformat(obj: object, *args: Any, **kwargs: Any) -> str:
             isinstance(obj, list)
             and not args
             and 'width' not in kwargs
-            and not any(isinstance(el, (list, tuple, dict, set)) for el in obj)
+            and not any(is_container(el) for el in obj)
         )
         if is_flat_list:
             formatted = _pformat({'width': 120})

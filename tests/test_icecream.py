@@ -10,12 +10,14 @@
 # License: MIT
 #
 import functools
+import gc
 import importlib
 import re
 import sys
 import time
 import unittest
 import warnings
+import weakref
 
 from io import StringIO
 from contextlib import contextmanager
@@ -625,6 +627,18 @@ class TestIceCream(unittest.TestCase):
 
         # The whole ic() call should fit on a single line.
         self.assertEqual(len(err.getvalue().strip().splitlines()), 1)
+
+    def test_list_with_dead_weakref_proxy(self):
+        class Foo:
+            pass
+
+        foo = Foo()
+        ref = weakref.ref(foo)
+        lst = [weakref.proxy(foo), 1]
+        del foo
+        gc.collect()  # PyPy doesn't free <foo> right away.
+        assert ref() is None
+        assert ic.format(lst).startswith(ic.prefix + 'lst: [<weakproxy')
 
     def test_multiline_container_args(self):
         with disable_coloring(), capture_standard_streams() as (out, err):
