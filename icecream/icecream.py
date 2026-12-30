@@ -279,9 +279,14 @@ def singledispatch(func: Callable) -> _SingleDispatchCallable:
                        func.register.__closure__))
     registry = closure['registry'].cell_contents
     dispatch_cache = closure['dispatch_cache'].cell_contents
+    default = registry[object]
 
     def unregister(cls: Type) -> None:
-        del registry[cls]
+        if cls is object:
+            # Every other type falls back to <object>, so it can't be removed.
+            registry[object] = default
+        else:
+            del registry[cls]
         dispatch_cache.clear()
 
     func.unregister = unregister  # type: ignore[attr-defined]

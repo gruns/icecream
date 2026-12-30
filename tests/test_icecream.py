@@ -427,6 +427,23 @@ class TestIceCream(unittest.TestCase):
         assert tuple not in argumentToString.registry
         assert ic.format(x) == default_output
 
+    def test_unregister_object_restores_default(self):
+        def argumentToString_object(obj):
+            return 'custom'
+
+        self.addCleanup(argumentToString.register, object,
+                        argumentToString.registry[object])
+
+        default_output = ic.format(42)
+        argumentToString.register(object, argumentToString_object)
+        assert ic.format(42) == default_output.replace('42', 'custom')
+
+        argumentToString.unregister(object)
+        assert ic.format(42) == default_output
+
+        argumentToString.unregister(object)  # Nothing left to unregister.
+        assert ic.format(42) == default_output
+
     def test_single_argument_long_line_not_wrapped(self):
         # A single long line with one argument is not line wrapped.
         longStr = '*' * (ic.lineWrapWidth + 1)
